@@ -1,0 +1,417 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0062A0C460BE556AE2AE06AD /* RingingScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D698DFD81C008452DD60EE8 /* RingingScreen.swift */; };
+		0B0936B340B0F539100FDE0E /* AlarmApplicationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFA6B3C9C5A0E60FD4260818 /* AlarmApplicationTests.swift */; };
+		0C57E0BB253A57101C158E96 /* DeviceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A06AB78339F7630B27A83FCE /* DeviceSettings.swift */; };
+		175E70355896EBEB8442D5C8 /* DeviceCalendarReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BC8D1FAC9A3651524B27211 /* DeviceCalendarReader.swift */; };
+		1819C4B0B46704B6E96C413D /* HomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F6A38A9A0687A2E7FD78148 /* HomeScreen.swift */; };
+		2E09FFADAE46EFCEE77456D1 /* DeviceSystemSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2A4042943473354B6C7D30 /* DeviceSystemSettings.swift */; };
+		3583555FA4D37680367CA500 /* SourceSans3VF-Upright.otf in Resources */ = {isa = PBXBuildFile; fileRef = 98132183FC1E1BFFA355C20B /* SourceSans3VF-Upright.otf */; };
+		3771D0BC36DCFA7856E4A33C /* CalendarsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F512809979CDC7107F0945 /* CalendarsScreen.swift */; };
+		50A5C46085AC7429615ED7D8 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F92B05B57A7B9EEC1F3D9132 /* SettingsScreen.swift */; };
+		551998341E190218AE01E436 /* SourceSans3-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = C2A71E57EFDDBB0D6B46E740 /* SourceSans3-OFL.txt */; };
+		9186B30D0E6AC44C0FABE3D5 /* OnboardingScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE5D848CED18C9E85788AEA /* OnboardingScreen.swift */; };
+		A00000000000000000000001 /* CalendarAlarmApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* CalendarAlarmApp.swift */; };
+		A00000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* ContentView.swift */; };
+		A00000000000000000000003 /* AlarmAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000003 /* AlarmAppModel.swift */; };
+		A00000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* PrivacyInfo.xcprivacy */; };
+		A10000000000000000000001 /* AlarmRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* AlarmRules.swift */; };
+		A10000000000000000000002 /* AlarmRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* AlarmRulesTests.swift */; };
+		A30000000000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000001 /* Assets.xcassets */; };
+		A30000000000000000000002 /* DeviceTestNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000002 /* DeviceTestNotification.swift */; };
+		A74D0AEC5B22145C18B557DE /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C688ACE15A286BB05522F4EB /* Theme.swift */; };
+		B2E180998F89DF2E654DD559 /* SettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D923AC19728752F98AF73A75 /* SettingsTests.swift */; };
+		C20000000000000000000002 /* SystemAlarmDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20000000000000000000001 /* SystemAlarmDelivery.swift */; };
+		C20000000000000000000004 /* DeviceSystemAlarms.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20000000000000000000003 /* DeviceSystemAlarms.swift */; };
+		CBD51770FBD29132DA816ED6 /* AppModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 818E5D772BC14F7FB4D887FD /* AppModels.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7E85D4A68785761E1DBB22D8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000000000000000000002 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D00000000000000000000001;
+			remoteInfo = CalendarAlarm;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		5BC8D1FAC9A3651524B27211 /* DeviceCalendarReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceCalendarReader.swift; sourceTree = "<group>"; };
+		6C7CCDEB3609F1FAA874E941 /* CalendarAlarmTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CalendarAlarmTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6F2A4042943473354B6C7D30 /* DeviceSystemSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSystemSettings.swift; sourceTree = "<group>"; };
+		6F6A38A9A0687A2E7FD78148 /* HomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeScreen.swift; sourceTree = "<group>"; };
+		818E5D772BC14F7FB4D887FD /* AppModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModels.swift; sourceTree = "<group>"; };
+		98132183FC1E1BFFA355C20B /* SourceSans3VF-Upright.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceSans3VF-Upright.otf"; sourceTree = "<group>"; };
+		9D698DFD81C008452DD60EE8 /* RingingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RingingScreen.swift; sourceTree = "<group>"; };
+		A06AB78339F7630B27A83FCE /* DeviceSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSettings.swift; sourceTree = "<group>"; };
+		AFA6B3C9C5A0E60FD4260818 /* AlarmApplicationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmApplicationTests.swift; sourceTree = "<group>"; };
+		B00000000000000000000001 /* CalendarAlarmApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarAlarmApp.swift; sourceTree = "<group>"; };
+		B00000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B00000000000000000000003 /* AlarmAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmAppModel.swift; sourceTree = "<group>"; };
+		B00000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B00000000000000000000005 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B00000000000000000000006 /* CalendarAlarm.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CalendarAlarm.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000007 /* Configuration.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Configuration.xcconfig; sourceTree = SOURCE_ROOT; };
+		B10000000000000000000001 /* AlarmRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmRules.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* AlarmRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmRulesTests.swift; sourceTree = "<group>"; };
+		B30000000000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B30000000000000000000002 /* DeviceTestNotification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceTestNotification.swift; sourceTree = "<group>"; };
+		BAE5D848CED18C9E85788AEA /* OnboardingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingScreen.swift; sourceTree = "<group>"; };
+		C20000000000000000000001 /* SystemAlarmDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAlarmDelivery.swift; sourceTree = "<group>"; };
+		C20000000000000000000003 /* DeviceSystemAlarms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSystemAlarms.swift; sourceTree = "<group>"; };
+		C2A71E57EFDDBB0D6B46E740 /* SourceSans3-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "SourceSans3-OFL.txt"; sourceTree = "<group>"; };
+		C688ACE15A286BB05522F4EB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		D923AC19728752F98AF73A75 /* SettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTests.swift; sourceTree = "<group>"; };
+		F1F512809979CDC7107F0945 /* CalendarsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarsScreen.swift; sourceTree = "<group>"; };
+		F92B05B57A7B9EEC1F3D9132 /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreen.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E00000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E05DB79C430AA1B0BA487AFC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		50F0FC3AFD5FBC981B5A0DDD /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				98132183FC1E1BFFA355C20B /* SourceSans3VF-Upright.otf */,
+				C2A71E57EFDDBB0D6B46E740 /* SourceSans3-OFL.txt */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				C00000000000000000000002 /* CalendarAlarm */,
+				E717C295FF9827DFF805D88B /* CalendarAlarmTests */,
+				B00000000000000000000007 /* Configuration.xcconfig */,
+				C00000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C00000000000000000000002 /* CalendarAlarm */ = {
+			isa = PBXGroup;
+			children = (
+				C20000000000000000000003 /* DeviceSystemAlarms.swift */,
+				C20000000000000000000001 /* SystemAlarmDelivery.swift */,
+				B10000000000000000000001 /* AlarmRules.swift */,
+				B00000000000000000000001 /* CalendarAlarmApp.swift */,
+				B00000000000000000000002 /* ContentView.swift */,
+				B00000000000000000000003 /* AlarmAppModel.swift */,
+				B00000000000000000000004 /* Info.plist */,
+				B00000000000000000000005 /* PrivacyInfo.xcprivacy */,
+				818E5D772BC14F7FB4D887FD /* AppModels.swift */,
+				A06AB78339F7630B27A83FCE /* DeviceSettings.swift */,
+				5BC8D1FAC9A3651524B27211 /* DeviceCalendarReader.swift */,
+				6F2A4042943473354B6C7D30 /* DeviceSystemSettings.swift */,
+				C688ACE15A286BB05522F4EB /* Theme.swift */,
+				BAE5D848CED18C9E85788AEA /* OnboardingScreen.swift */,
+				F1F512809979CDC7107F0945 /* CalendarsScreen.swift */,
+				6F6A38A9A0687A2E7FD78148 /* HomeScreen.swift */,
+				F92B05B57A7B9EEC1F3D9132 /* SettingsScreen.swift */,
+				9D698DFD81C008452DD60EE8 /* RingingScreen.swift */,
+				B30000000000000000000002 /* DeviceTestNotification.swift */,
+				B30000000000000000000001 /* Assets.xcassets */,
+				50F0FC3AFD5FBC981B5A0DDD /* Resources */,
+			);
+			path = CalendarAlarm;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B00000000000000000000006 /* CalendarAlarm.app */,
+				6C7CCDEB3609F1FAA874E941 /* CalendarAlarmTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E717C295FF9827DFF805D88B /* CalendarAlarmTests */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000002 /* AlarmRulesTests.swift */,
+				AFA6B3C9C5A0E60FD4260818 /* AlarmApplicationTests.swift */,
+				D923AC19728752F98AF73A75 /* SettingsTests.swift */,
+			);
+			path = CalendarAlarmTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C062A5A4A7F4F37DD90F54CB /* CalendarAlarmTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 19170B56EA5642A46C383F29 /* Build configuration list for PBXNativeTarget "CalendarAlarmTests" */;
+			buildPhases = (
+				77A03FEE20FE96AD9384861E /* Sources */,
+				E05DB79C430AA1B0BA487AFC /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BAE932EF166B50AB877FDC6F /* PBXTargetDependency */,
+			);
+			name = CalendarAlarmTests;
+			productName = CalendarAlarmTests;
+			productReference = 6C7CCDEB3609F1FAA874E941 /* CalendarAlarmTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		D00000000000000000000001 /* CalendarAlarm */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F00000000000000000000002 /* Build configuration list for PBXNativeTarget "CalendarAlarm" */;
+			buildPhases = (
+				E00000000000000000000002 /* Sources */,
+				E00000000000000000000003 /* Frameworks */,
+				E00000000000000000000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CalendarAlarm;
+			productName = CalendarAlarm;
+			productReference = B00000000000000000000006 /* CalendarAlarm.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D00000000000000000000002 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1640;
+				TargetAttributes = {
+					D00000000000000000000001 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+				};
+			};
+			buildConfigurationList = F00000000000000000000001 /* Build configuration list for PBXProject "CalendarAlarm" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = C00000000000000000000001;
+			productRefGroup = C00000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D00000000000000000000001 /* CalendarAlarm */,
+				C062A5A4A7F4F37DD90F54CB /* CalendarAlarmTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E00000000000000000000004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A30000000000000000000001 /* Assets.xcassets in Resources */,
+				A00000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */,
+				3583555FA4D37680367CA500 /* SourceSans3VF-Upright.otf in Resources */,
+				551998341E190218AE01E436 /* SourceSans3-OFL.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		77A03FEE20FE96AD9384861E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000002 /* AlarmRulesTests.swift in Sources */,
+				0B0936B340B0F539100FDE0E /* AlarmApplicationTests.swift in Sources */,
+				B2E180998F89DF2E654DD559 /* SettingsTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E00000000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A30000000000000000000002 /* DeviceTestNotification.swift in Sources */,
+				C20000000000000000000004 /* DeviceSystemAlarms.swift in Sources */,
+				C20000000000000000000002 /* SystemAlarmDelivery.swift in Sources */,
+				A10000000000000000000001 /* AlarmRules.swift in Sources */,
+				A00000000000000000000001 /* CalendarAlarmApp.swift in Sources */,
+				A00000000000000000000002 /* ContentView.swift in Sources */,
+				A00000000000000000000003 /* AlarmAppModel.swift in Sources */,
+				CBD51770FBD29132DA816ED6 /* AppModels.swift in Sources */,
+				0C57E0BB253A57101C158E96 /* DeviceSettings.swift in Sources */,
+				175E70355896EBEB8442D5C8 /* DeviceCalendarReader.swift in Sources */,
+				2E09FFADAE46EFCEE77456D1 /* DeviceSystemSettings.swift in Sources */,
+				A74D0AEC5B22145C18B557DE /* Theme.swift in Sources */,
+				9186B30D0E6AC44C0FABE3D5 /* OnboardingScreen.swift in Sources */,
+				3771D0BC36DCFA7856E4A33C /* CalendarsScreen.swift in Sources */,
+				1819C4B0B46704B6E96C413D /* HomeScreen.swift in Sources */,
+				50A5C46085AC7429615ED7D8 /* SettingsScreen.swift in Sources */,
+				0062A0C460BE556AE2AE06AD /* RingingScreen.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BAE932EF166B50AB877FDC6F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D00000000000000000000001 /* CalendarAlarm */;
+			targetProxy = 7E85D4A68785761E1DBB22D8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		641440E13AD400DE55339C10 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ellenox.calendaralarm;
+				PRODUCT_NAME = CalendarAlarmTests;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CalendarAlarm.app/CalendarAlarm";
+			};
+			name = Debug;
+		};
+		6B1A60DD4931465C869F76B6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ellenox.calendaralarm;
+				PRODUCT_NAME = CalendarAlarmTests;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CalendarAlarm.app/CalendarAlarm";
+			};
+			name = Release;
+		};
+		F00000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		F00000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		F00000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B00000000000000000000007 /* Configuration.xcconfig */;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = com.ellenox.calendaralarm;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F00000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B00000000000000000000007 /* Configuration.xcconfig */;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = com.ellenox.calendaralarm;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		19170B56EA5642A46C383F29 /* Build configuration list for PBXNativeTarget "CalendarAlarmTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				641440E13AD400DE55339C10 /* Debug */,
+				6B1A60DD4931465C869F76B6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F00000000000000000000001 /* Build configuration list for PBXProject "CalendarAlarm" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F00000000000000000000003 /* Debug */,
+				F00000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F00000000000000000000002 /* Build configuration list for PBXNativeTarget "CalendarAlarm" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F00000000000000000000005 /* Debug */,
+				F00000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D00000000000000000000002 /* Project object */;
+}
