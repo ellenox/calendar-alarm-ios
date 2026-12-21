@@ -7,10 +7,21 @@ struct SystemAlarmRecord: Codable, Equatable {
     let expiresMillis: Int64
     let isSnooze: Bool
     var confirmed = false
+    var quickID: String?
+
+    var isTest: Bool { checkpoint == nil && quickID == nil }
 }
 
 enum SystemAlarmAccess: Equatable {
     case unsupported, notRequested, allowed, denied, unavailable
+}
+
+func resolvedSystemAlarmAccess(
+    current: SystemAlarmAccess,
+    lastAuthorization: SystemAlarmAccess?
+) -> SystemAlarmAccess {
+    guard current == .notRequested, let lastAuthorization else { return current }
+    return lastAuthorization
 }
 
 struct SystemAlarmSnapshot {
@@ -23,7 +34,7 @@ protocol SystemAlarmScheduling: AnyObject {
     var access: SystemAlarmAccess { get }
     func requestAccess() async throws -> SystemAlarmAccess
     func snapshots() throws -> [SystemAlarmSnapshot]
-    func schedule(id: UUID, atMillis: Int64, title: String) async throws
+    func schedule(id: UUID, atMillis: Int64, title: String, sound: AlarmSound) async throws
     func cancel(id: UUID) throws
     func stop(id: UUID) throws
     func observe(_ update: @escaping @MainActor @Sendable () async -> Void) async

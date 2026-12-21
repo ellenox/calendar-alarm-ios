@@ -36,10 +36,21 @@ struct DeviceSettings: SettingsPersisting {
 
     private func validate(_ settings: AppSettings) throws {
         let choices = [settings.leadMinutes] + settings.calendars.values.compactMap(\.customLeadMinutes)
-        guard choices.allSatisfy({ !$0.isEmpty && $0.allSatisfy(alarmTimeOptions.contains) }),
+        let quick = settings.quickAlarms ?? []
+        let quickIDs = Set(quick.map(\.id))
+        let filtersAreValid = settings.calendars.values.allSatisfy { preference in
+            preference.eventFilters.map { validateEventFilters($0) == nil } ?? true
+        }
+        guard quickIDs.count == quick.count,
+              filtersAreValid,
+              (settings.occurrenceMutes ?? [:]).allSatisfy({ !$0.key.isEmpty && $0.value > 0 }),
+              (settings.seriesMutes ?? []).allSatisfy({ !$0.isEmpty }),
+              quick.allSatisfy({ $0.id.hasPrefix("quick-") && $0.label.count <= 100 && $0.atMillis <= Int64.max - 3_600_000 }),
+              choices.allSatisfy({ !$0.isEmpty && $0.allSatisfy(alarmTimeOptions.contains) }),
               settings.snoozes.values.allSatisfy({ alarmTimeOptions.contains($0.checkpoint.leadMinutes) }),
               (settings.systemAlarms ?? [:]).allSatisfy({ key, record in
                   UUID(uuidString: key) != nil && record.expiresMillis > record.atMillis
+                      && (record.quickID.map { quickIDs.contains($0) && record.checkpoint == nil } ?? true)
                       && (record.checkpoint.map { alarmTimeOptions.contains($0.leadMinutes) } ?? true)
               }) else {
             throw AppIssue.storageUnavailable

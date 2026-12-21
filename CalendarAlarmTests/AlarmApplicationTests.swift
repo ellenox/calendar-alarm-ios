@@ -12,27 +12,282 @@ actor TestCalendarReader: CalendarReading {
 }
 
 final class AlarmApplicationTests: XCTestCase {
+    @MainActor
+    func testDisabledCalendarFilterPreviewAndSaveKeepCalendarOff() async throws {
+        let event = CalendarEvent(eventId: "preview", calendarId: sampleCalendar.id,
+                                  beginMillis: epochMillis(now) + 600_000,
+                                  endMillis: epochMillis(now) + 3_600_000, title: "Invented preview")
+        let reader = TestCalendarReader(CalendarRead(access: .allowed, calendars: [sampleCalendar], events: [event]))
+        var settings = AppSettings()
+        settings.calendars[sampleCalendar.id] = CalendarPreference(enabled: false)
+        let store = TestSettings(settings)
+        let model = AlarmAppModel(reader: reader, settingsStore: store, now: { [now] in now })
+        var filters = EventFilters()
+        filters.repeatChoice = .repeating
+        let preview = try await model.previewEventFilters(calendarId: sampleCalendar.id, filters: filters)
+        XCTAssertEqual(preview.count, 0)
+        try await model.saveEventFilters(calendarId: sampleCalendar.id, filters: filters)
+        XCTAssertFalse(model.settings.preference(for: sampleCalendar.id).enabled)
+        XCTAssertEqual(model.settings.preference(for: sampleCalendar.id).eventFilters, filters)
+    }
+
+    @MainActor
+    func testInvalidFilterSavePreservesPersistedSettings() async {
+        let reader = TestCalendarReader(CalendarRead(access: .allowed, calendars: [sampleCalendar]))
+        let store = TestSettings(AppSettings())
+        let model = AlarmAppModel(reader: reader, settingsStore: store, now: { [now] in now })
+        var filters = EventFilters()
+        filters.titleRules = [EventTitleRule(effect: .include, match: .regex, pattern: "[")]
+        do {
+            try await model.saveEventFilters(calendarId: sampleCalendar.id, filters: filters)
+            XCTFail("Expected invalid filters to be rejected")
+        } catch is EventFilterError {
+            XCTAssertNil(store.value.preference(for: sampleCalendar.id).eventFilters)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    @MainActor
+    func testStaleFilterPreviewIsDiscardedAfterInactivity() async throws {
+        let event = CalendarEvent(eventId: "preview", calendarId: sampleCalendar.id,
+                                  beginMillis: epochMillis(now) + 600_000,
+                                  endMillis: epochMillis(now) + 3_600_000, title: "Invented preview")
+        let reader = PausedFilterReader(calendar: sampleCalendar, event: event)
+        let model = AlarmAppModel(reader: reader, settingsStore: TestSettings(AppSettings()), now: { [now] in now })
+        let preview = Task { try await model.previewEventFilters(calendarId: sampleCalendar.id, filters: EventFilters()) }
+        await reader.waitForQuery()
+        model.setForeground(false)
+        await reader.releaseQuery()
+        do {
+            _ = try await preview.value
+            XCTFail("Expected stale preview to be rejected")
+        } catch is CancellationError {
+            // Inactivity invalidates provider results that were still in flight.
+        }
+    }
+
+    @MainActor
+    func testChangingRSVPFilterCancelsAnExistingSnooze() async throws {
+        let (_, reader, _, store) = makeDelivery()
+        let system = RecordingSystemAlarms()
+        let model = AlarmAppModel(reader: reader, settingsStore: store, now: { [now] in now }, systemAlarms: system)
+        await model.refresh()
+        let scheduled = try XCTUnwrap(system.active.first)
+        try await model.systemAlarmAction(id: scheduled.id, snooze: true)
+        XCTAssertEqual(store.value.snoozes.count, 1)
+        var filters = EventFilters()
+        filters.responses = [.accepted]
+        try await model.saveEventFilters(calendarId: sampleCalendar.id, filters: filters)
+        XCTAssertTrue(store.value.snoozes.isEmpty)
+        XCTAssertFalse(model.alerts.contains(where: \.isSnooze))
+        XCTAssertTrue(system.active.isEmpty)
+    }
+
+    @MainActor
+    func testQuickAlarmWithoutCalendarPreservesSwitchAndRetiresOldDelivery() async throws {
+        let system = RecordingSystemAlarms()
+        let reader = TestCalendarReader(CalendarRead(access: .denied))
+        let store = TestSettings(AppSettings())
+        var clock = now
+        let model = AlarmAppModel(reader: reader, settingsStore: store, now: { clock }, systemAlarms: system)
+        XCTAssertNotNil(model.saveQuickAlarm(nil, date: now, label: ""))
+        XCTAssertNil(model.saveQuickAlarm(nil, date: now.addingTimeInterval(60), label: "  "))
+        await model.refresh()
+        let alarm = try XCTUnwrap(model.quickAlarms.first)
+        let original = try XCTUnwrap(system.scheduled.first)
+        XCTAssertEqual(original.title, "Quick alarm")
+        XCTAssertFalse(model.testPending)
+        model.setSkipped(.quick(alarm), skipped: true)
+        XCTAssertNil(model.saveQuickAlarm(alarm.id, date: now.addingTimeInterval(120), label: " Break "))
+        await model.waitForSystemAlarms()
+        XCTAssertTrue(system.active.isEmpty)
+        XCTAssertNotNil(store.value.skipped[alarm.id])
+        let edited = try XCTUnwrap(model.quickAlarms.first)
+        XCTAssertEqual(edited.id, alarm.id)
+        model.setSkipped(.quick(edited), skipped: false)
+        await model.waitForSystemAlarms()
+        XCTAssertEqual(system.scheduled.last?.title, "Break")
+        clock = now.addingTimeInterval(61)
+        try await model.systemAlarmAction(id: original.id, snooze: true)
+        XCTAssertEqual(model.quickAlarms.first?.atMillis, epochMillis(now) + 120_000)
+        model.setSkipped(.quick(edited), skipped: true)
+        XCTAssertTrue(model.deleteQuickAlarm(edited.id))
+        await model.waitForSystemAlarms()
+        XCTAssertNil(store.value.skipped[alarm.id])
+        XCTAssertNil(model.undo)
+        XCTAssertTrue(system.active.isEmpty)
+        XCTAssertTrue(model.quickAlarms.isEmpty)
+    }
+
+    @MainActor
+    func testQuickEditPauseSnoozeAndDismissWithoutEventKit() async throws {
+        let system = RecordingSystemAlarms()
+        let store = TestSettings(AppSettings())
+        let reader = TestCalendarReader(CalendarRead(access: .denied))
+        var clock = now
+        let model = AlarmAppModel(reader: reader, settingsStore: store, now: { clock }, systemAlarms: system)
+        XCTAssertNil(model.saveQuickAlarm(nil, date: now.addingTimeInterval(60), label: "Walk"))
+        await model.waitForSystemAlarms()
+        let alarm = try XCTUnwrap(model.quickAlarms.first)
+        let first = try XCTUnwrap(system.active.first)
+        XCTAssertNil(model.saveQuickAlarm(alarm.id, date: now.addingTimeInterval(120), label: "Stretch"))
+        await model.waitForSystemAlarms()
+        XCTAssertEqual(system.active.count, 1)
+        XCTAssertNotEqual(system.active.first?.id, first.id)
+        await model.setMasterPaused(true)
+        XCTAssertTrue(system.active.isEmpty)
+        await model.setMasterPaused(false)
+        let next = try XCTUnwrap(system.active.first)
+        clock = now.addingTimeInterval(120)
+        try await model.systemAlarmAction(id: next.id, snooze: true)
+        let snooze = try XCTUnwrap(system.active.first)
+        XCTAssertEqual(system.scheduled.last?.atMillis, epochMillis(clock) + 60_000)
+        XCTAssertEqual(model.agenda.first?.id, alarm.id)
+        XCTAssertFalse(model.testPending)
+        clock = clock.addingTimeInterval(60)
+        try await model.systemAlarmAction(id: snooze.id, snooze: false)
+        XCTAssertTrue(model.quickAlarms.isEmpty)
+        XCTAssertTrue(system.active.isEmpty)
+    }
+
+    @MainActor
+    func testQuickAlarmMixedAgendaUndoAndColdSnoozeKeepCalendarSchedule() async throws {
+        let (_, reader, meeting, store) = makeDelivery()
+        store.value.leadMinutes = [1]
+        let system = RecordingSystemAlarms()
+        let model = AlarmAppModel(reader: reader, settingsStore: store, now: { [now] in now }, systemAlarms: system)
+        await model.refresh()
+        let calendarID = try XCTUnwrap(system.active.first?.id)
+        XCTAssertNil(model.saveQuickAlarm(nil, date: now.addingTimeInterval(60), label: "Break"))
+        await model.waitForSystemAlarms()
+        let quick = try XCTUnwrap(model.quickAlarms.first)
+        XCTAssertEqual(model.agenda.map(\.atMillis), [quick.atMillis, meeting.event.beginMillis - 60_000])
+        model.setSkipped(.quick(quick), skipped: true)
+        await model.waitForSystemAlarms()
+        XCTAssertEqual(system.active.map(\.id), [calendarID])
+        model.undoSkip()
+        await model.waitForSystemAlarms()
+        let id = try XCTUnwrap(system.active.first { $0.id != calendarID }?.id)
+        let relaunched = AlarmAppModel(reader: reader, settingsStore: store,
+                                       now: { [now] in now.addingTimeInterval(60) }, systemAlarms: system)
+        try await relaunched.systemAlarmAction(id: id, snooze: true)
+        XCTAssertTrue(system.active.contains { $0.id == calendarID })
+        XCTAssertEqual(system.active.count, 2)
+    }
+
+    @MainActor
+    func testQuickDeleteDuringScheduleAndFailedEdits() async throws {
+        let system = RecordingSystemAlarms()
+        system.pauseSchedule = true
+        let store = TestSettings(AppSettings())
+        let model = AlarmAppModel(reader: TestCalendarReader(CalendarRead(access: .denied)),
+                                  settingsStore: store, now: { [now] in now }, systemAlarms: system)
+        XCTAssertNil(model.saveQuickAlarm(nil, date: now.addingTimeInterval(60), label: "Break"))
+        await system.waitForSchedule()
+        let alarm = try XCTUnwrap(model.quickAlarms.first)
+        store.failSaves = true
+        XCTAssertNotNil(model.saveQuickAlarm(alarm.id, date: now.addingTimeInterval(120), label: "Walk"))
+        XCTAssertFalse(model.deleteQuickAlarm(alarm.id))
+        XCTAssertEqual(model.quickAlarms, [alarm])
+        store.failSaves = false
+        XCTAssertTrue(model.deleteQuickAlarm(alarm.id))
+        system.releaseSchedule()
+        await model.waitForSystemAlarms()
+        XCTAssertTrue(system.active.isEmpty)
+    }
+
+    func testAlarmWarningTargetsMissingAccessAndLabelsBlockedDelivery() {
+        for access in [CalendarAccess.notRequested, .denied, .restricted, .writeOnly, .unavailable] {
+            XCTAssertEqual(AlarmWarning(calendar: access, alarms: .denied), .calendar)
+        }
+        for access in [SystemAlarmAccess.notRequested, .denied, .unavailable, .unsupported] {
+            XCTAssertEqual(AlarmWarning(calendar: .allowed, alarms: access), .alarms)
+            XCTAssertEqual(access.nextAlarmTitle, "Planned alarm")
+        }
+        XCTAssertNil(AlarmWarning(calendar: .allowed, alarms: .allowed))
+        XCTAssertEqual(SystemAlarmAccess.allowed.nextAlarmTitle, "Next alarm")
+    }
+
+    func testLatestAuthorizationResultWinsOverStaleNotRequestedStatus() {
+        XCTAssertEqual(
+            resolvedSystemAlarmAccess(current: .notRequested, lastAuthorization: .allowed),
+            .allowed
+        )
+        XCTAssertEqual(
+            resolvedSystemAlarmAccess(current: .notRequested, lastAuthorization: .denied),
+            .denied
+        )
+        XCTAssertEqual(
+            resolvedSystemAlarmAccess(current: .denied, lastAuthorization: .allowed),
+            .denied
+        )
+    }
+
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     @MainActor
-    func testFinishSetupAfterAlarmAuthorizationDoesNotWaitForCalendarRefresh() async {
-        let (template, _, alert, _) = makeDelivery()
-        var settings = template.settings
+    func testOnboardingCanFinishOrDeferWhileAuthorizationAndCalendarReadArePending() async {
+        for expectedStage in [OnboardingStage.complete, .deferred] {
+            let (template, _, alert, _) = makeDelivery()
+            var settings = template.settings
+            settings.setupStage = .capability
+            let store = TestSettings(settings)
+            let reader = PausedRefreshReader(event: alert.event)
+            let system = RecordingSystemAlarms()
+            system.access = .notRequested
+            let (promptStarted, signal) = AsyncStream<Void>.makeStream()
+            var pendingRequest: CheckedContinuation<SystemAlarmAccess, Never>?
+            system.authorizationRequest = {
+                await withCheckedContinuation { continuation in
+                    pendingRequest = continuation
+                    signal.yield(())
+                    signal.finish()
+                }
+            }
+            let model = AlarmAppModel(reader: reader, settingsStore: store,
+                                      now: { [now] in now }, systemAlarms: system)
+            let authorization = Task { await model.requestSystemAlarmAccess() }
+            for await _ in promptStarted { break }
+
+            system.access = .allowed
+            let refresh = Task { await model.refresh() }
+            await reader.waitForQuery()
+            XCTAssertEqual(model.systemAlarmAccess, .allowed)
+            XCTAssertTrue(model.loading)
+            XCTAssertTrue(model.canContinueSetup)
+
+            if expectedStage == .complete { model.advanceSetup() }
+            else { model.deferSetup() }
+            XCTAssertEqual(store.value.setupStage, expectedStage)
+            XCTAssertFalse(model.settings.setupStage.isActive)
+
+            await reader.releaseQuery()
+            await refresh.value
+            pendingRequest?.resume(returning: .allowed)
+            await reader.waitForQuery()
+            await reader.releaseQuery()
+            await authorization.value
+        }
+    }
+
+    @MainActor
+    func testFinishSetupPersistsCompletionWhenAlarmPermissionIsDenied() {
+        var settings = AppSettings()
         settings.setupStage = .capability
         let store = TestSettings(settings)
-        let reader = PausedRefreshReader(event: alert.event)
-        let model = AlarmAppModel(reader: reader, settingsStore: store,
-                                  now: { [now] in now }, systemAlarms: RecordingSystemAlarms())
-        let authorization = Task { await model.requestSystemAlarmAccess() }
-        await reader.waitForQuery()
-        XCTAssertEqual(model.systemAlarmAccess, .allowed)
-        XCTAssertTrue(model.loading)
+        let reader = TestCalendarReader(CalendarRead(access: .allowed))
+        let system = RecordingSystemAlarms()
+        system.access = .denied
+        let model = AlarmAppModel(reader: reader, settingsStore: store, systemAlarms: system)
+
         XCTAssertTrue(model.canContinueSetup)
         model.advanceSetup()
+
         XCTAssertEqual(model.settings.setupStage, .complete)
         XCTAssertEqual(store.value.setupStage, .complete)
-        await reader.releaseQuery()
-        await authorization.value
+        XCTAssertFalse(model.settings.setupStage.isActive)
+        XCTAssertTrue(system.scheduled.isEmpty)
     }
 
     @MainActor
@@ -163,6 +418,21 @@ final class AlarmApplicationTests: XCTestCase {
     }
 
     @MainActor
+    func testSoundChangeUpdatesFutureAlarmsOnce() async {
+        let (template, reader, _, _) = makeDelivery()
+        let system = RecordingSystemAlarms()
+        system.rejectExistingID = true
+        let model = AlarmAppModel(reader: reader, settingsStore: TestSettings(template.settings),
+                                  now: { [now] in now.addingTimeInterval(-1) }, systemAlarms: system)
+        await model.refresh()
+        model.change { $0.sound = .bell }
+        await model.waitForSystemAlarms()
+        await model.refresh()
+        XCTAssertEqual(system.scheduled.map(\.sound), [.deviceDefault, .bell])
+        XCTAssertEqual(system.active.count, 1)
+    }
+
+    @MainActor
     func testSystemPresentationUsesEventNameAndRefreshesRenames() async throws {
         let (template, reader, alert, _) = makeDelivery()
         let system = RecordingSystemAlarms()
@@ -184,7 +454,7 @@ final class AlarmApplicationTests: XCTestCase {
         instant = now
         system.active = [SystemAlarmSnapshot(id: first.id, alerting: true)]
         await model.refresh()
-        XCTAssertEqual(model.ringing.first?.alert?.event.title, renamed.title)
+        XCTAssertEqual(model.ringing.first?.title, renamed.title)
     }
 
     @MainActor
@@ -262,6 +532,107 @@ final class AlarmApplicationTests: XCTestCase {
         model.undoSkip()
         await model.waitForSystemAlarms()
         XCTAssertEqual(system.active.count, 2)
+    }
+
+    @MainActor
+    func testOccurrenceMuteMovesSnoozeToTurnedOffCancelsItAndUndoRestoresIt() async throws {
+        let (_, reader, _, store) = makeDelivery()
+        let system = RecordingSystemAlarms()
+        let model = AlarmAppModel(reader: reader, settingsStore: store,
+                                  now: { [now] in now }, systemAlarms: system)
+        await model.refresh()
+        let original = try XCTUnwrap(system.active.first)
+        try await model.systemAlarmAction(id: original.id, snooze: true)
+        let snooze = try XCTUnwrap(model.alerts.first(where: \.isSnooze))
+
+        model.setOccurrenceMuted(snooze, muted: true)
+        await model.waitForSystemAlarms()
+        XCTAssertEqual(model.offScope(for: .calendar(snooze)), .occurrence)
+        XCTAssertTrue(store.value.snoozes[snooze.id]?.cancelledByMute == true)
+        XCTAssertTrue(system.active.isEmpty)
+        XCTAssertEqual(model.agenda.first?.id, snooze.id)
+
+        model.undoSkip()
+        await model.waitForSystemAlarms()
+        XCTAssertNil(store.value.occurrenceMutes?[occurrenceMuteIdentity(snooze.event)])
+        XCTAssertNil(store.value.snoozes[snooze.id]?.cancelledByMute)
+        XCTAssertTrue(model.alerts.contains { $0.id == snooze.id && $0.isSnooze })
+        XCTAssertEqual(system.active.count, 1)
+    }
+
+    @MainActor
+    func testSeriesMuteTurnsOffAllOccurrencesAndRestoreRearmsThem() async throws {
+        let start = epochMillis(now) + 600_000
+        let first = CalendarEvent(eventId: "series-occurrence-one", calendarId: sampleCalendar.id,
+                                  beginMillis: start, endMillis: start + 3_600_000,
+                                  title: "Invented recurring event", seriesId: "series-master",
+                                  isRepeating: true)
+        let second = CalendarEvent(eventId: "series-occurrence-two", calendarId: sampleCalendar.id,
+                                   beginMillis: start + 86_400_000, endMillis: start + 89_400_000,
+                                   title: "Invented recurring event", seriesId: "series-master",
+                                   isRepeating: true)
+        let reader = TestCalendarReader(CalendarRead(access: .allowed, calendars: [sampleCalendar],
+                                                     events: [first, second]))
+        var settings = AppSettings()
+        settings.calendars[sampleCalendar.id] = CalendarPreference(enabled: true)
+        settings.leadMinutes = [1]
+        let system = RecordingSystemAlarms()
+        let model = AlarmAppModel(reader: reader, settingsStore: TestSettings(settings),
+                                  now: { [now] in now }, systemAlarms: system)
+        await model.refresh()
+        XCTAssertEqual(system.active.count, 2)
+        let alert = try XCTUnwrap(model.alerts.first)
+
+        model.setSeriesMuted(alert, muted: true)
+        await model.waitForSystemAlarms()
+        XCTAssertEqual(model.alerts.count, 2)
+        XCTAssertTrue(model.alerts.allSatisfy { model.offScope(for: .calendar($0)) == .series })
+        XCTAssertTrue(system.active.isEmpty)
+
+        model.restoreOff(.calendar(alert))
+        await model.waitForSystemAlarms()
+        XCTAssertTrue(model.alerts.allSatisfy { model.offScope(for: .calendar($0)) == nil })
+        XCTAssertEqual(system.active.count, 2)
+    }
+
+    @MainActor
+    func testSeriesMuteCancelsMatchingSnoozeAndKeepsOtherSeriesScheduled() async throws {
+        let start = epochMillis(now) + 60_000
+        let first = CalendarEvent(eventId: "series-a-one", calendarId: sampleCalendar.id,
+                                  beginMillis: start, endMillis: start + 3_600_000,
+                                  title: "Invented series A", seriesId: "series-A", isRepeating: true)
+        let later = CalendarEvent(eventId: "series-a-later", calendarId: sampleCalendar.id,
+                                  beginMillis: start + 86_400_000, endMillis: start + 89_400_000,
+                                  title: "Invented series A", seriesId: "series-A", isRepeating: true)
+        let other = CalendarEvent(eventId: "series-b-one", calendarId: sampleCalendar.id,
+                                  beginMillis: start + 172_800_000, endMillis: start + 176_400_000,
+                                  title: "Invented series B", seriesId: "series-B", isRepeating: true)
+        let reader = TestCalendarReader(CalendarRead(access: .allowed, calendars: [sampleCalendar],
+                                                     events: [first, later, other]))
+        var settings = AppSettings()
+        settings.calendars[sampleCalendar.id] = CalendarPreference(enabled: true)
+        settings.leadMinutes = [1]
+        let store = TestSettings(settings)
+        let system = RecordingSystemAlarms()
+        let model = AlarmAppModel(reader: reader, settingsStore: store,
+                                  now: { [now] in now }, systemAlarms: system)
+        await model.refresh()
+        let firstAlert = try XCTUnwrap(model.alerts.first)
+        let firstRecord = try XCTUnwrap(store.value.systemAlarms?.first { $0.value.checkpoint == firstAlert.checkpoint })
+        try await model.systemAlarmAction(id: try XCTUnwrap(UUID(uuidString: firstRecord.key)), snooze: true)
+        let snooze = try XCTUnwrap(model.alerts.first(where: \.isSnooze))
+
+        model.setSeriesMuted(snooze, muted: true)
+        await model.waitForSystemAlarms()
+        XCTAssertTrue(store.value.snoozes[snooze.id]?.cancelledByMute == true)
+        XCTAssertEqual(system.active.count, 1)
+        let remaining = try XCTUnwrap(store.value.systemAlarms?.values.compactMap(\.checkpoint).first)
+        XCTAssertEqual(remaining.eventId, other.eventId)
+
+        model.undoSkip()
+        await model.waitForSystemAlarms()
+        XCTAssertNil(store.value.snoozes[snooze.id]?.cancelledByMute)
+        XCTAssertEqual(system.active.count, 3)
     }
 
     @MainActor
@@ -378,6 +749,42 @@ final class AlarmApplicationTests: XCTestCase {
 
 
         XCTAssertTrue(model.ringing.isEmpty)
+    }
+
+    @MainActor
+    func testSkippedSnoozeRemainsRestorableOnlyUntilItsOriginalDeadline() async throws {
+        let (template, reader, _, _) = makeDelivery()
+        let system = RecordingSystemAlarms()
+        var instant = now.addingTimeInterval(-1)
+        let model = AlarmAppModel(reader: reader, settingsStore: TestSettings(template.settings),
+                                  now: { instant }, systemAlarms: system)
+        await model.refresh()
+        let original = try XCTUnwrap(system.active.first)
+        instant = now
+        try await model.systemAlarmAction(id: original.id, snooze: true)
+        let snooze = try XCTUnwrap(model.alerts.first)
+        XCTAssertTrue(snooze.isSnooze)
+
+        model.setSkipped(snooze, skipped: true)
+        await model.waitForSystemAlarms()
+        await model.refresh()
+        XCTAssertTrue(system.active.isEmpty)
+        XCTAssertEqual(model.alerts.first?.id, snooze.id)
+        XCTAssertEqual(model.undo, snooze.id)
+
+        instant = now.addingTimeInterval(20)
+        model.undoSkip()
+        await model.waitForSystemAlarms()
+        XCTAssertEqual(system.active.count, 1)
+        XCTAssertEqual(system.scheduled.last?.atMillis, snooze.atMillis)
+
+        model.setSkipped(snooze, skipped: true)
+        await model.waitForSystemAlarms()
+        instant = now.addingTimeInterval(61)
+        model.undoSkip()
+        await model.waitForSystemAlarms()
+        XCTAssertTrue(model.alerts.isEmpty)
+        XCTAssertTrue(system.active.isEmpty)
     }
 
     @MainActor
@@ -756,8 +1163,10 @@ final class AlarmApplicationTests: XCTestCase {
         let reader = TestCalendarReader(CalendarRead(access: .denied))
         let model = AlarmAppModel(reader: reader, settingsStore: TestSettings(AppSettings()),
                                   now: { [now] in now }, systemAlarms: system)
+        model.change { $0.sound = .chime }
         model.testAlarm()
         await model.waitForSystemAlarms()
+        XCTAssertEqual(system.scheduled.last?.sound, .chime)
         XCTAssertEqual(system.active.count, 1)
         model.setForeground(false)
         model.testAlarm()
@@ -765,6 +1174,87 @@ final class AlarmApplicationTests: XCTestCase {
         XCTAssertEqual(system.active.count, 1)
 
         XCTAssertTrue(model.ringing.isEmpty)
+    }
+
+    @MainActor
+    func testMasterPauseKeepsScansAndIndividualChoicesAcrossRelaunch() async throws {
+        let (_, reader, _, store) = makeDelivery()
+        store.value.leadMinutes = [10, 5, 2, 1]
+        let system = RecordingSystemAlarms()
+        let model = AlarmAppModel(reader: reader, settingsStore: store, now: { [now] in now }, systemAlarms: system)
+        await model.refresh()
+        let alerts = model.alerts
+        guard alerts.count == 4 else { return XCTFail("Expected four checkpoints") }
+        model.setSkipped(alerts[1], skipped: true)
+        model.setSkipped(alerts[2], skipped: true)
+        model.testAlarm()
+        await model.waitForSystemAlarms()
+        XCTAssertFalse(system.active.isEmpty)
+        await model.setMasterPaused(true)
+        await model.setMasterPaused(true)
+        XCTAssertTrue(system.active.isEmpty)
+        XCTAssertTrue(store.value.masterPaused)
+        let restored = AlarmAppModel(reader: reader, settingsStore: store, now: { [now] in now }, systemAlarms: system)
+        await restored.refreshInBackground()
+        XCTAssertEqual(restored.alerts.count, 4)
+        restored.setSkipped(alerts[2], skipped: false)
+        restored.setSkipped(alerts[3], skipped: true)
+        restored.undoSkip()
+        restored.setSkipped(alerts[3], skipped: true)
+        restored.testAlarm()
+        await restored.waitForSystemAlarms()
+        XCTAssertTrue(system.active.isEmpty)
+        XCTAssertFalse(restored.testPending)
+        await restored.setMasterPaused(false)
+        await restored.setMasterPaused(false)
+        XCTAssertEqual(Set(store.value.skipped.keys), [alerts[1].id, alerts[3].id])
+        XCTAssertEqual(system.active.count, 1)
+        XCTAssertEqual(store.value.systemAlarms?.values.first?.atMillis, alerts[2].atMillis)
+    }
+
+    @MainActor
+    func testPauseStopsRingingAndOnlyRestoresFutureSnoozes() async throws {
+        for elapsed in [30.0, 61.0] {
+            let (_, reader, _, store) = makeDelivery()
+            let system = RecordingSystemAlarms()
+            var clock = now
+            let model = AlarmAppModel(reader: reader, settingsStore: store, now: { clock }, systemAlarms: system)
+            await model.refresh()
+            let original = try XCTUnwrap(system.active.first?.id)
+            try await model.systemAlarmAction(id: original, snooze: true)
+            let snooze = try XCTUnwrap(system.active.first?.id)
+            model.testAlarm()
+            await model.waitForSystemAlarms()
+            let test = try XCTUnwrap(system.active.first { $0.id != snooze }?.id)
+            clock = now.addingTimeInterval(5)
+            system.active = [.init(id: test, alerting: true), .init(id: snooze, alerting: false)]
+            await model.setMasterPaused(true)
+            XCTAssertTrue(system.active.isEmpty)
+            XCTAssertTrue(model.ringing.isEmpty)
+            XCTAssertEqual(store.value.snoozes.count, 1)
+            try await model.systemAlarmAction(id: test, snooze: true)
+            clock = now.addingTimeInterval(elapsed)
+            await model.setMasterPaused(false)
+            try await model.systemAlarmAction(id: snooze, snooze: true)
+            XCTAssertEqual(system.active.count, elapsed < 60 ? 1 : 0)
+            XCTAssertFalse(system.active.contains { $0.id == snooze })
+            XCTAssertEqual(store.value.snoozes.count, elapsed < 60 ? 1 : 0)
+        }
+    }
+
+    @MainActor
+    func testPauseInvalidatesInFlightSchedule() async {
+        let (_, reader, _, store) = makeDelivery()
+        let system = RecordingSystemAlarms()
+        system.pauseSchedule = true
+        let model = AlarmAppModel(reader: reader, settingsStore: store, now: { [now] in now }, systemAlarms: system)
+        let refresh = Task { await model.refresh() }
+        await system.waitForSchedule()
+        await model.setMasterPaused(true)
+        system.releaseSchedule()
+        await refresh.value
+        XCTAssertTrue(system.active.isEmpty)
+        XCTAssertTrue((store.value.systemAlarms ?? [:]).isEmpty)
     }
 
     private var sampleCalendar: DeviceCalendar { DeviceCalendar(id: "work:α", name: "Invented work", source: "Fixture") }
@@ -823,11 +1313,41 @@ actor PausedRefreshReader: CalendarReading {
     }
 }
 
+actor PausedFilterReader: CalendarReading {
+    let calendar: DeviceCalendar
+    let event: CalendarEvent
+    private var query: CheckedContinuation<CalendarRead, Never>?
+    private var waiter: CheckedContinuation<Void, Never>?
+
+    init(calendar: DeviceCalendar, event: CalendarEvent) {
+        self.calendar = calendar
+        self.event = event
+    }
+
+    func requestAccess() async throws -> CalendarAccess { .allowed }
+    func read(calendarIds: Set<String>, from: Date, until: Date) async throws -> CalendarRead {
+        await withCheckedContinuation { continuation in
+            query = continuation
+            waiter?.resume()
+            waiter = nil
+        }
+    }
+    func waitForQuery() async {
+        if query != nil { return }
+        await withCheckedContinuation { waiter = $0 }
+    }
+    func releaseQuery() {
+        query?.resume(returning: CalendarRead(access: .allowed, calendars: [calendar], events: [event]))
+        query = nil
+    }
+}
+
 @MainActor
 final class RecordingSystemAlarms: SystemAlarmScheduling {
     var access = SystemAlarmAccess.allowed
+    var authorizationRequest: (() async -> SystemAlarmAccess)?
     var active: [SystemAlarmSnapshot] = []
-    var scheduled: [(id: UUID, atMillis: Int64, title: String)] = []
+    var scheduled: [(id: UUID, atMillis: Int64, title: String, sound: AlarmSound)] = []
     var failSchedule = false
     var rejectExistingID = false
     var failCancel = false
@@ -843,9 +1363,12 @@ final class RecordingSystemAlarms: SystemAlarmScheduling {
         scheduling?.resume()
         scheduling = nil
     }
-    func requestAccess() async throws -> SystemAlarmAccess { access }
+    func requestAccess() async throws -> SystemAlarmAccess {
+        if let authorizationRequest { return await authorizationRequest() }
+        return access
+    }
     func snapshots() throws -> [SystemAlarmSnapshot] { active }
-    func schedule(id: UUID, atMillis: Int64, title: String) async throws {
+    func schedule(id: UUID, atMillis: Int64, title: String, sound: AlarmSound) async throws {
         if failSchedule { throw AppIssue.systemAlarmUnavailable }
         if rejectExistingID, active.contains(where: { $0.id == id }) { throw AppIssue.systemAlarmUnavailable }
         if pauseSchedule {
@@ -855,7 +1378,7 @@ final class RecordingSystemAlarms: SystemAlarmScheduling {
                 schedulingWaiter = nil
             }
         }
-        scheduled.append((id, atMillis, title))
+        scheduled.append((id, atMillis, title, sound))
         active.removeAll { $0.id == id }
         active.append(SystemAlarmSnapshot(id: id, alerting: false))
     }

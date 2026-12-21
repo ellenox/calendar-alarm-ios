@@ -2,24 +2,18 @@ import SwiftUI
 import UIKit
 
 enum AppTheme {
-    static let paper = adaptive(0xEEEDE9, 0x242522)
-    static let ink = adaptive(0x292A27, 0xEEEDE7)
-    static let muted = adaptive(0x64665F, 0xB5B6AC)
-    static let line = adaptive(0xD4D3CD, 0x42443D)
-    static let surface = adaptive(0xF7F6F2, 0x2E302B)
-    static let raised = adaptive(0xFFFEFA, 0x383A34)
-    static let low = adaptive(0xE2E1DB, 0x1D1F1B)
-    static let accent = adaptive(0x51554B, 0xD4D7C8)
-    static let onAccent = adaptive(0xFFFEFA, 0x25281F)
-    static let calendarBadge = adaptive(0xDEDDD6, 0x42443B)
-    static let alarmTop = adaptive(0xF6F5EF, 0x35392F)
-    static let alarmBottom = adaptive(0xDFDDD5, 0x24271F)
-    static let alarmLine = adaptive(0xCBC9C0, 0x4C5143)
-    static let alarmInk = adaptive(0x292A27, 0xF0F0E7)
-    static let alarmMuted = adaptive(0x62645B, 0xBFC4B2)
-    static let alarmAccent = adaptive(0x53594A, 0xD2DAC0)
-    static let attention = adaptive(0x75603F, 0xD4C19E)
-    static let attentionSurface = adaptive(0xE9E3D8, 0x3A352B)
+    static let paper = adaptive(0xFAFBF9, 0x191D1A)
+    static let ink = adaptive(0x222622, 0xF0F3EE)
+    static let muted = adaptive(0x565E57, 0xB3BDB3)
+    static let line = adaptive(0xD6DBD5, 0x3B463D)
+    static let surface = adaptive(0xFFFFFF, 0x202622)
+    static let low = adaptive(0xEFF1EE, 0x29312B)
+    static let accent = adaptive(0x355339, 0xB5D1B0)
+    static let onAccent = adaptive(0xFFFFFF, 0x202E21)
+    static let ringingSurface = adaptive(0xE8EEE7, 0x273529)
+    static let controlOutline = adaptive(0x798179, 0x89988C)
+    static let attention = adaptive(0x734711, 0xF1CA91)
+    static let attentionSurface = adaptive(0xFBEFDA, 0x3B2E1E)
 
     static func font(_ size: CGFloat = 16, weight: Font.Weight = .regular) -> Font {
         // The variable font registers this PostScript name; SwiftUI applies its weight axis.
@@ -38,22 +32,14 @@ enum AppTheme {
     }
 }
 
-struct RaisedPanel<Content: View>: View {
-    var cornerRadius: CGFloat = 22
-    var padding: CGFloat = 20
-    var spacing: CGFloat = 14
+struct FlatPanel<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: spacing) { content }
+        VStack(alignment: .leading, spacing: 12) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(padding)
-            .background(
-                LinearGradient(colors: [AppTheme.raised, AppTheme.surface], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: cornerRadius)
-            )
-            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(AppTheme.line.opacity(0.7)))
-            .shadow(color: .black.opacity(0.055), radius: 8, x: 3, y: 5)
+            .padding(16)
+            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -61,6 +47,7 @@ struct AppButton: View {
     let title: String
     var secondary = false
     var enabled = true
+    var outlined = false
     let action: () -> Void
 
     var body: some View {
@@ -68,9 +55,15 @@ struct AppButton: View {
             Text(title)
                 .font(AppTheme.font(17, weight: .semibold))
                 .frame(maxWidth: .infinity)
+                .padding(.horizontal, outlined ? 18 : 0)
                 .padding(.vertical, 14)
-                .foregroundStyle(secondary ? AppTheme.ink : AppTheme.onAccent)
-                .background(secondary ? AppTheme.low : AppTheme.accent, in: RoundedRectangle(cornerRadius: 14))
+                .foregroundStyle(secondary || outlined ? AppTheme.ink : AppTheme.onAccent)
+                .background(outlined ? Color.clear : secondary ? AppTheme.low : AppTheme.accent,
+                            in: RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    if outlined { RoundedRectangle(cornerRadius: 8).strokeBorder(AppTheme.controlOutline) }
+                }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -92,11 +85,10 @@ struct PageTitle: View {
     }
 }
 
-struct Eyebrow: View {
+struct SectionHeading: View {
     let title: String
     var body: some View {
-        Text(title).font(AppTheme.font(13, weight: .medium))
-            .foregroundStyle(AppTheme.muted)
+        Text(title).font(AppTheme.font(17, weight: .semibold))
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -126,33 +118,6 @@ struct SettingRow: View {
         }
         .contentShape(Rectangle())
         .padding(.vertical, 5)
-    }
-}
-
-struct SignalDial: View {
-    var color: Color = AppTheme.accent
-
-    var body: some View {
-        GeometryReader { geometry in
-            let size = min(geometry.size.width, geometry.size.height)
-            ZStack {
-                Circle().fill(RadialGradient(colors: [AppTheme.raised, AppTheme.low], center: .center, startRadius: 0, endRadius: size / 2))
-                    .overlay(Circle().strokeBorder(AppTheme.line, lineWidth: 1))
-                ForEach(0..<36) { tick in
-                    Capsule().fill(color.opacity(tick < 27 ? 1 : 0.18))
-                        .frame(width: 2, height: size * (tick % 3 == 0 ? 0.10 : 0.05))
-                        .offset(y: -size * 0.43)
-                        .rotationEffect(.degrees(Double(tick) * 10))
-                }
-                Capsule().fill(color).frame(width: 3, height: size * 0.28)
-                    .offset(y: -size * 0.14)
-                Capsule().fill(color).frame(width: size * 0.22, height: 3)
-                    .rotationEffect(.degrees(25)).offset(x: size * 0.10, y: size * 0.047)
-                Circle().fill(color).frame(width: 6, height: 6)
-            }
-            .frame(width: size, height: size)
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -215,6 +180,7 @@ struct AppPage<Content: View>: View {
 
 struct AppSheet<Content: View>: View {
     let title: String
+    var closeWithIcon = false
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
 
@@ -223,7 +189,16 @@ struct AppSheet<Content: View>: View {
             AppPage { content }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        if closeWithIcon {
+                            Button { dismiss() } label: { Image(systemName: "xmark") }
+                                .accessibilityLabel("Close")
+                        } else {
+                            Button("Done") { dismiss() }
+                        }
+                    }
+                }
                 .toolbarBackground(AppTheme.paper, for: .navigationBar)
                 .toolbarBackground(.visible, for: .navigationBar)
         }
@@ -237,10 +212,12 @@ struct SettingsGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(AppTheme.font(14, weight: .semibold))
-                .foregroundStyle(AppTheme.muted).accessibilityAddTraits(.isHeader)
-            RaisedPanel(cornerRadius: 16, padding: 0, spacing: 0) { content }
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeading(title: title)
+            VStack(spacing: 0) {
+                Divider().overlay(AppTheme.line)
+                content
+            }
         }
     }
 }
@@ -279,8 +256,8 @@ struct SettingsOptionRow: View {
                     .foregroundStyle(AppTheme.muted).accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 18).padding(.vertical, 17)
-        .frame(minHeight: 58).contentShape(Rectangle())
+        .padding(.vertical, 10)
+        .frame(minHeight: 48).contentShape(Rectangle())
     }
 
     @ViewBuilder private var detail: some View {
@@ -292,11 +269,17 @@ struct AlarmDetailRow: View {
     let title: String
     let value: String
 
+    @Environment(\.dynamicTypeSize) private var size
+
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
+        let stacked = size.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                             : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
+        layout {
             Text(title).frame(maxWidth: .infinity, alignment: .leading)
             Text(value).font(AppTheme.font(14)).foregroundStyle(AppTheme.muted)
-                .multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
+                .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
         }
         .accessibilityElement(children: .combine)
     }
