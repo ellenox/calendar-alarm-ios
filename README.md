@@ -9,8 +9,6 @@ Native SwiftUI/EventKit app with calendar selection, multiple lead times, per-ca
 <a href="https://cal-alarm.ellenox.com/"><img src="docs/badges/app-store.svg" alt="Download on the App Store" height="48"></a>
 </p>
 
-The App Store listing is coming soon.
-
 ## Setup
 
 Requires macOS, Xcode 26+, and Python 3.10+. CI pins Xcode 26.3; the deployment target is iOS 17. Open CalendarAlarm.xcodeproj and select the CalendarAlarm scheme.
