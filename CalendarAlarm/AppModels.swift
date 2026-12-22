@@ -26,8 +26,50 @@ enum NotificationAccess: Equatable, Sendable {
     case notRequested, allowed, denied, unavailable
 }
 
+enum EventResponse: String, Codable, CaseIterable, Hashable, Sendable {
+    case accepted, tentative, noReply, declined
+}
+
+enum EventRepeatChoice: String, Codable, CaseIterable, Equatable, Sendable {
+    case any, repeating, oneTime
+}
+
+enum EventTitleEffect: String, Codable, Equatable, Sendable {
+    case include, exclude
+}
+
+enum EventTitleMatch: String, Codable, Equatable, Sendable {
+    case contains, exact, regex
+}
+
+enum EventTitleMode: String, Codable, Equatable, Sendable {
+    case any, all
+}
+
+struct EventTitleRule: Codable, Equatable, Sendable {
+    var effect: EventTitleEffect
+    var match: EventTitleMatch
+    var pattern: String
+}
+
+struct EventFilters: Codable, Equatable, Sendable {
+    var responses: Set<EventResponse> = [.accepted, .tentative, .noReply]
+    var repeatChoice = EventRepeatChoice.any
+    var titleMode = EventTitleMode.any
+    var titleRules: [EventTitleRule] = []
+}
+
+struct PreparedEventFilter: Sendable {
+    let filters: EventFilters
+    let response: EventResponse?
+    let declined: Bool
+    let isRepeating: Bool
+    let result: Result<Bool, EventFilterError>
+}
+
 enum AppIssue: Error, Equatable {
-    case calendarAccess, calendarUnavailable, storageUnavailable, systemAlarmUnavailable, notificationPermissionDenied, notificationUnavailable
+    case calendarAccess, calendarUnavailable, storageUnavailable, systemAlarmUnavailable, filterUnavailable
+    case notificationPermissionDenied, notificationUnavailable
 
     var message: String {
         switch self {
@@ -37,25 +79,53 @@ enum AppIssue: Error, Equatable {
         case .calendarAccess: return "Allow calendar access to find meetings on this phone."
         case .calendarUnavailable: return "Your calendars could not be read. Try refreshing."
         case .storageUnavailable: return "Settings could not be loaded or saved. Please try again."
+        case .filterUnavailable: return "The event filters could not be applied. Review them and try again."
         }
     }
 }
 
-struct CalendarPreference: Codable, Equatable {
+struct CalendarPreference: Codable, Equatable, Sendable {
     var enabled = false
     var allTimedEvents = true
     var customLeadMinutes: [Int]?
+    var eventFilters: EventFilters?
+}
+
+enum AlarmSound: String, Codable, CaseIterable {
+    case deviceDefault, bell, chime
+
+    var label: String {
+        switch self {
+        case .deviceDefault: "Device default"
+        case .bell: "Bell"
+        case .chime: "Chime"
+        }
+    }
 }
 
 struct AppSettings: Codable, Equatable {
     var calendars: [String: CalendarPreference] = [:]
     var leadMinutes = [1]
+    private var selectedSound: AlarmSound?
+    var sound: AlarmSound {
+        get { selectedSound ?? .deviceDefault }
+        set { selectedSound = newValue == .deviceDefault ? nil : newValue }
+    }
     var appearance = AppAppearance.system
     var setupStage = OnboardingStage.welcome
     var skipped: [String: Int64] = [:]
+    var occurrenceMutes: [String: Int64]?
+    var seriesMutes: Set<String>?
     var consumed: [String: Int64] = [:]
     var snoozes: [String: SnoozedCheckpoint] = [:]
+    var quickAlarms: [QuickAlarm]?
     var systemAlarms: [String: SystemAlarmRecord]?
+    // Older property lists have no pause key.
+    private var paused: Bool?
+    var masterPaused: Bool {
+        get { paused ?? false }
+        set { paused = newValue ? true : nil }
+    }
 
     func preference(for id: String) -> CalendarPreference {
         calendars[id] ?? CalendarPreference()
@@ -100,10 +170,16 @@ struct CalendarEvent: Sendable {
     let beginMillis: Int64
     let endMillis: Int64
     let title: String
+    var seriesId: String? = nil
     var allDay = false
     var cancelled = false
     var declined = false
     var hasAttendees = true
+    var response: EventResponse?
+    var isRepeating = false
+    var preparedFilter: PreparedEventFilter?
+
+    var effectiveResponse: EventResponse { response ?? (declined ? .declined : .noReply) }
 }
 
 struct CalendarRead: Sendable {
@@ -128,6 +204,40 @@ struct AlertCheckpoint: Codable, Equatable {
 struct SnoozedCheckpoint: Codable, Equatable {
     let checkpoint: AlertCheckpoint
     let dueMillis: Int64
+    var seriesId: String? = nil
+    var cancelledByMute: Bool? = nil
+}
+
+enum AlarmOffScope: Equatable {
+    case checkpoint, occurrence, series
+}
+
+struct QuickAlarm: Identifiable, Codable, Equatable {
+    let id: String
+    let atMillis: Int64
+    let label: String
+    var isSnooze = false
+
+    var title: String { label.isEmpty ? "Quick alarm" : label }
+}
+
+enum AgendaItem: Identifiable {
+    case calendar(UpcomingAlert)
+    case quick(QuickAlarm)
+
+    var id: String {
+        switch self {
+        case .calendar(let alert): alert.id
+        case .quick(let alarm): alarm.id
+        }
+    }
+
+    var atMillis: Int64 {
+        switch self {
+        case .calendar(let alert): alert.atMillis
+        case .quick(let alarm): alarm.atMillis
+        }
+    }
 }
 
 struct UpcomingAlert: Identifiable {
@@ -142,7 +252,15 @@ struct UpcomingAlert: Identifiable {
 struct RingingDelivery: Identifiable {
     let id: UUID
     let alert: UpcomingAlert?
-    var isTest: Bool { alert == nil }
+    let isTest: Bool
+    var quick: QuickAlarm?
+
+    var title: String {
+        if let quick { return quick.title }
+        if isTest { return "Calendar Alarm test" }
+        guard let title = alert?.event.title, !title.isEmpty else { return "Calendar meeting" }
+        return title
+    }
 }
 
 func epochMillis(_ date: Date) -> Int64 { Int64(date.timeIntervalSince1970 * 1_000) }

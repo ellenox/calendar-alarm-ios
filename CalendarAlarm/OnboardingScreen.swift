@@ -5,47 +5,74 @@ struct OnboardingScreen: View {
     @ObservedObject var model: AlarmAppModel
 
     var body: some View {
-        AppPage {
-            BrandHeader()
+        VStack(spacing: 0) {
+            GeometryReader { viewport in
+                ScrollView {
+                    setupContent
+                        .frame(maxWidth: 600, alignment: .leading)
+                        .padding(24)
+                        .frame(minHeight: model.settings.setupStage == .welcome ? viewport.size.height : 0)
+                        .frame(maxWidth: .infinity)
+                }
+                .id(model.settings.setupStage)
+            }
+            Divider().overlay(AppTheme.line)
+                .accessibilityHidden(true)
+            setupActions
+        }
+        .background(AppTheme.paper)
+    }
+
+    private var setupActions: some View {
+        VStack(spacing: 0) {
+            AppButton(
+                title: model.settings.setupStage == .welcome ? "Get started" : model.settings.setupStage == .capability ? "Finish setup" : "Continue",
+                enabled: model.canContinueSetup
+            ) { model.advanceSetup() }
+            Button { model.deferSetup() } label: {
+                Text("Set up later")
+                    .font(AppTheme.font(14)).foregroundStyle(AppTheme.muted)
+                    .padding(.horizontal, 8).frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: 600).padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var setupContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
             if model.settings.setupStage != .welcome {
-                HStack {
+                HStack(spacing: 8) {
                     Button { model.backSetup() } label: {
-                        Image(systemName: "arrow.left").frame(width: 44, height: 44)
-                    }.accessibilityLabel("Back")
-                    Text("Step \(step) of 3").foregroundStyle(AppTheme.muted)
-                    Spacer()
-                    HStack(spacing: 5) {
-                        ForEach(1...3, id: \.self) { index in
-                            Capsule().fill(index <= step ? AppTheme.ink : AppTheme.line)
-                                .frame(width: 20, height: 4)
-                        }
-                    }.accessibilityHidden(true)
+                        Image("SetupBack").resizable().frame(width: 20, height: 20)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back")
+                    Text("Step \(step) of 3")
+                        .font(AppTheme.font(14)).foregroundStyle(AppTheme.muted)
                 }
             }
             switch model.settings.setupStage {
             case .welcome:
-                RaisedPanel {
-                    SignalDial().frame(width: 150, height: 150)
-                        .frame(maxWidth: .infinity).padding(.vertical, 24)
+                VStack(alignment: .leading, spacing: 16) {
+                    Image("SetupClock").resizable().frame(width: 48, height: 48)
+                        .foregroundStyle(AppTheme.accent)
+                        .accessibilityHidden(true)
+                    PageTitle(title: "Meeting alarms", subtitle: "Choose your calendars and when alarms should ring.")
                 }
-                PageTitle(title: "Meeting alarms", subtitle: "Choose your calendars and when alarms should ring.")
-                Label("Works with calendars on your phone", systemImage: "calendar")
-                Label("Your events stay on your device", systemImage: "checkmark.shield")
-                Label("No account needed", systemImage: "checkmark.circle")
             case .calendars:
                 PageTitle(title: "Choose calendars", subtitle: "Turn on the calendars you want alarms for.")
                 CalendarsScreen(model: model, compact: true)
             case .timing:
-                PageTitle(title: "Choose alarm times", subtitle: "Set how long before a meeting each alarm rings.")
-                RaisedPanel {
-                    Label(timingSummary(model.settings.leadMinutes), systemImage: "alarm")
-                }
+                PageTitle(title: "Choose alarm times", subtitle: "Choose one or more times to ring before a meeting.")
                 LeadTimePicker(selected: model.settings.leadMinutes) { times in
                     model.change { $0.leadMinutes = times }
                 }
-                Text("You can choose more than one time.").foregroundStyle(AppTheme.muted)
             case .capability:
-                PageTitle(title: "Alarms on iPhone", subtitle: "Choose how alarms reach you.")
+                PageTitle(title: "Allow alarms")
                 CapabilityCard(model: model)
                 if model.notificationPermissionSupported {
                     NotificationPermissionCard(model: model)
@@ -56,19 +83,6 @@ struct OnboardingScreen: View {
             if model.issue == .storageUnavailable {
                 Button("Retry loading settings") { model.reloadSettings() }
             }
-        }
-        .id(model.settings.setupStage)
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 6) {
-                AppButton(
-                    title: model.settings.setupStage == .welcome ? "Get started" : model.settings.setupStage == .capability ? "Finish setup" : "Continue",
-                    enabled: model.canContinueSetup
-                ) { model.advanceSetup() }
-                Button("Set up later") { model.change { $0.setupStage = .deferred } }
-                    .padding(8)
-            }
-            .frame(maxWidth: 600).padding(.horizontal, 24).padding(.vertical, 12)
-            .frame(maxWidth: .infinity).background(AppTheme.paper)
         }
     }
 
@@ -84,21 +98,16 @@ struct OnboardingScreen: View {
 @MainActor
 struct NotificationPermissionCard: View {
     @ObservedObject var model: AlarmAppModel
-    @State private var requestingAccess = false
 
     var body: some View {
-        RaisedPanel {
+        FlatPanel {
             Text(model.notificationAccess == .allowed ? "Notifications are allowed" : "Allow notifications")
                 .font(AppTheme.font(20, weight: .semibold))
             Text("On iOS 17–25, notifications show a silent test alert five seconds after you tap Test alarm. Calendar alarms remain silent; sound requires iOS 26 or later.")
                 .foregroundStyle(AppTheme.muted)
             if model.notificationAccess == .notRequested {
-                AppButton(title: requestingAccess ? "Requesting permission…" : "Allow notifications", enabled: !requestingAccess) {
-                    requestingAccess = true
-                    Task {
-                        defer { requestingAccess = false }
-                        await model.requestNotificationAccess()
-                    }
+                AppButton(title: "Allow notifications") {
+                    Task { await model.requestNotificationAccess() }
                 }
             } else if model.notificationAccess != .allowed {
                 AppButton(title: "Open iPhone Settings") { DeviceSystemSettings.open() }
@@ -111,12 +120,11 @@ struct NotificationPermissionCard: View {
 struct CapabilityCard: View {
     @ObservedObject var model: AlarmAppModel
     var showsCardBackground = true
-    @State private var requestingAccess = false
 
     var body: some View {
         Group {
             if showsCardBackground {
-                RaisedPanel { permissionContent }
+                FlatPanel { permissionContent }
             } else {
                 VStack(alignment: .leading, spacing: 14) { permissionContent }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,12 +145,8 @@ struct CapabilityCard: View {
             if model.systemAlarmAccess == .notRequested {
                 Text("Allow alarms to ring, including while this app is open.")
                     .foregroundStyle(AppTheme.muted)
-                AppButton(title: requestingAccess ? "Requesting permission…" : "Enable alarms", enabled: !requestingAccess) {
-                    requestingAccess = true
-                    Task {
-                        defer { requestingAccess = false }
-                        await model.requestSystemAlarmAccess()
-                    }
+                AppButton(title: "Enable alarms") {
+                    Task { await model.requestSystemAlarmAccess() }
                 }
                 Text("Without alarm permission, no alarms will sound.")
                     .font(AppTheme.font(14)).foregroundStyle(AppTheme.muted)
@@ -163,7 +167,7 @@ struct CapabilityCard: View {
 
     private var title: String {
         switch model.systemAlarmAccess {
-        case .allowed: return "Background alarms are on"
+        case .allowed: return "Background and lock screen"
         case .notRequested: return "Enable alarms"
         default: return model.alarmAvailability
         }

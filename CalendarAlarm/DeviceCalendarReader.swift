@@ -1,6 +1,30 @@
 import EventKit
 import Foundation
 
+func eventKitResponse(_ status: EKParticipantStatus?) -> EventResponse {
+    switch status {
+    case .accepted: .accepted
+    case .tentative: .tentative
+    case .declined: .declined
+    default: .noReply
+    }
+}
+
+func currentUserResponse(_ attendees: [EKParticipant]?) -> EventResponse {
+    guard let attendee = attendees?.first(where: \.isCurrentUser) else { return .noReply }
+    return eventKitResponse(attendee.participantStatus)
+}
+
+func eventKitRepeating(hasRecurrenceRules: Bool, isDetached: Bool, hasOccurrenceDate: Bool) -> Bool {
+    hasRecurrenceRules || isDetached || hasOccurrenceDate
+}
+
+func eventKitSeriesIdentity(externalIdentifier: String?, calendarItemIdentifier: String) -> String {
+    // EventKit provides no immutable recurrence-master key for moved detached occurrences.
+    guard let externalIdentifier, !externalIdentifier.isEmpty else { return calendarItemIdentifier }
+    return externalIdentifier
+}
+
 protocol CalendarReading: Sendable {
     func requestAccess() async throws -> CalendarAccess
     func read(calendarIds: Set<String>, from: Date, until: Date) async throws -> CalendarRead
@@ -42,17 +66,25 @@ actor EventKitCalendarReader: CalendarReading {
                 guard let calendar = event.calendar,
                       let start = event.startDate,
                       let end = event.endDate else { throw AppIssue.calendarUnavailable }
+                let response = currentUserResponse(event.attendees)
                 return CalendarEvent(
                     eventId: event.eventIdentifier ?? event.calendarItemIdentifier,
                     calendarId: calendar.calendarIdentifier,
                     beginMillis: epochMillis(start),
                     endMillis: epochMillis(end),
-                    title: event.title ?? "", allDay: event.isAllDay,
+                    title: event.title ?? "",
+                    seriesId: eventKitSeriesIdentity(
+                        externalIdentifier: event.calendarItemExternalIdentifier,
+                        calendarItemIdentifier: event.calendarItemIdentifier
+                    ),
+                    allDay: event.isAllDay,
                     cancelled: event.status == .canceled,
-                    declined: event.attendees?.contains {
-                        $0.isCurrentUser && $0.participantStatus == .declined
-                    } ?? false,
-                    hasAttendees: !(event.attendees ?? []).isEmpty
+                    declined: response == .declined,
+                    hasAttendees: !(event.attendees ?? []).isEmpty,
+                    response: response,
+                    isRepeating: eventKitRepeating(hasRecurrenceRules: event.hasRecurrenceRules,
+                                                   isDetached: event.isDetached,
+                                                   hasOccurrenceDate: event.occurrenceDate != nil)
                 )
             }
         )

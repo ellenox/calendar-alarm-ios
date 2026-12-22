@@ -35,6 +35,11 @@ final class DeviceTestNotification: NSObject, UNUserNotificationCenterDelegate {
     }
 
     @MainActor
+    func cancel() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.request().identifier])
+    }
+
+    @MainActor
     func schedule() async throws {
         let center = UNUserNotificationCenter.current()
         guard try await requestAccess() == .allowed else {

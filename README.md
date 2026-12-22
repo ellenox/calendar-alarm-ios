@@ -53,7 +53,7 @@ These checks do not compile Swift or run XCTest. Native Apple/device verificatio
 
 ## Restrictions
 
-- **Sound requires iOS 26+ and alarm permission.** AlarmKit uses the default system sound in the foreground, background, and on the lock screen. iOS 17–18 shows calendar alerts silently.
+- **Sound requires iOS 26+ and alarm permission.** AlarmKit uses the sound selected in Settings (Device default, Bell, or Chime) in the foreground, background, and on the lock screen. iOS 17–18 shows calendar alerts silently.
 - The app requests background refresh no earlier than 15 minutes later; iOS may take longer. New events are added on the next refresh, so even events 30 minutes away may be missed. Open the app to refresh immediately.
 - Background refresh may become more frequent as iOS learns your usage patterns. Regular use can help, but iOS controls timing and may delay or skip refresh.
 
