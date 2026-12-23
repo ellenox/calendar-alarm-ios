@@ -46,6 +46,7 @@ final class AlarmAppModel: ObservableObject {
     private var events: [CalendarEvent] = []
     private var storageHealthy = false
     private var foreground = false
+    private var finishSetupOnAlarmPromptReturn = false
     private var readGeneration = 0
     private var refreshTask: Task<Void, Never>?
 
@@ -123,6 +124,7 @@ final class AlarmAppModel: ObservableObject {
         })
         do {
             try settingsStore.save(updated)
+            if updated.setupStage != .capability { finishSetupOnAlarmPromptReturn = false }
             settings = updated
             if !changedFilters.isEmpty {
                 readGeneration += 1
@@ -323,9 +325,14 @@ final class AlarmAppModel: ObservableObject {
     func setForeground(_ active: Bool) {
         readGeneration += 1
         loading = false
+        let becameActive = active && !foreground
         foreground = active
         refreshTask?.cancel()
         if active {
+            if becameActive && finishSetupOnAlarmPromptReturn {
+                finishSetupOnAlarmPromptReturn = false
+                if settings.setupStage == .capability { advanceSetup() }
+            }
             refreshTask = Task { await refresh() }
         } else {
             testPending = false
@@ -771,16 +778,15 @@ extension AlarmAppModel {
 
     func requestSystemAlarmAccess() async {
         guard let systemAlarms else { return }
-        readSystemAlarmAccess()
-        guard systemAlarmAccess == .notRequested else { return }
+        finishSetupOnAlarmPromptReturn = settings.setupStage == .capability && systemAlarmAccess == .notRequested
         do {
             systemAlarmAccess = try await systemAlarms.requestAccess()
             await refresh()
         } catch is CancellationError {
             return
         } catch {
-            readSystemAlarmAccess()
-            if systemAlarmAccess != .allowed { issue = .systemAlarmUnavailable }
+            if foreground { finishSetupOnAlarmPromptReturn = false }
+            issue = .systemAlarmUnavailable
         }
     }
 

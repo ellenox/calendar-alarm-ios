@@ -227,53 +227,32 @@ final class AlarmApplicationTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     @MainActor
-    func testOnboardingCanFinishOrDeferWhileAuthorizationAndCalendarReadArePending() async {
-        for expectedStage in [OnboardingStage.complete, .deferred] {
-            let (template, _, alert, _) = makeDelivery()
-            var settings = template.settings
-            settings.setupStage = .capability
-            let store = TestSettings(settings)
-            let reader = PausedRefreshReader(event: alert.event)
-            let system = RecordingSystemAlarms()
-            system.access = .notRequested
-            let (promptStarted, signal) = AsyncStream<Void>.makeStream()
-            var pendingRequest: CheckedContinuation<SystemAlarmAccess, Never>?
-            system.authorizationRequest = {
-                await withCheckedContinuation { continuation in
-                    pendingRequest = continuation
-                    signal.yield(())
-                    signal.finish()
-                }
-            }
-            let model = AlarmAppModel(reader: reader, settingsStore: store,
-                                      now: { [now] in now }, systemAlarms: system)
-            let authorization = Task { await model.requestSystemAlarmAccess() }
-            for await _ in promptStarted { break }
-
-            system.access = .allowed
-            let refresh = Task { await model.refresh() }
-            await reader.waitForQuery()
-            XCTAssertEqual(model.systemAlarmAccess, .allowed)
-            XCTAssertTrue(model.loading)
-            XCTAssertTrue(model.canContinueSetup)
-
-            if expectedStage == .complete { model.advanceSetup() }
-            else { model.deferSetup() }
-            XCTAssertEqual(store.value.setupStage, expectedStage)
-            XCTAssertFalse(model.settings.setupStage.isActive)
-
-            await reader.releaseQuery()
-            await refresh.value
-            pendingRequest?.resume(returning: .allowed)
-            await reader.waitForQuery()
-            await reader.releaseQuery()
-            await authorization.value
+    func testAlarmPromptReturnFinishesSetupBeforePermissionResult() async {
+        var settings = AppSettings()
+        settings.setupStage = .capability
+        let store = TestSettings(settings)
+        let alarms = RecordingSystemAlarms()
+        alarms.access = .notRequested
+        let model = AlarmAppModel(reader: TestCalendarReader(CalendarRead(access: .allowed)),
+                                  settingsStore: store, systemAlarms: alarms)
+        model.setForeground(true)
+        XCTAssertEqual(model.settings.setupStage, .capability)
+        alarms.onRequest = { [weak model] in
+            model?.setForeground(false)
+            XCTAssertEqual(store.value.setupStage, .capability)
+            model?.setForeground(true)
+            XCTAssertEqual(store.value.setupStage, .complete)
+            alarms.access = .denied
         }
+        await model.requestSystemAlarmAccess()
+        alarms.onRequest = nil
+        XCTAssertEqual(model.settings.setupStage, .complete)
     }
 
     @MainActor
-    func testFinishSetupPersistsCompletionWhenAlarmPermissionIsDenied() {
-        var settings = AppSettings()
+    func testFinishSetupAfterAlarmAuthorizationDoesNotWaitForCalendarRefresh() async {
+        let (template, _, alert, _) = makeDelivery()
+        var settings = template.settings
         settings.setupStage = .capability
         let store = TestSettings(settings)
         let reader = TestCalendarReader(CalendarRead(access: .allowed))
@@ -1363,8 +1342,9 @@ final class RecordingSystemAlarms: SystemAlarmScheduling {
         scheduling?.resume()
         scheduling = nil
     }
+    var onRequest: (() -> Void)?
     func requestAccess() async throws -> SystemAlarmAccess {
-        if let authorizationRequest { return await authorizationRequest() }
+        onRequest?()
         return access
     }
     func snapshots() throws -> [SystemAlarmSnapshot] { active }
